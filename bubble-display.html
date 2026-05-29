@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=1920, initial-scale=1.0">
+<title>영업관리앱 Q&A 비눗방울 💬</title>
+<style>
+
+@property --shimmer {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: #0A0E27;
+  font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', 'NanumGothic', sans-serif;
+}
+
+/* 성운(nebula) 배경 */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 18% 55%, rgba(70, 40, 150, 0.22) 0%, transparent 55%),
+    radial-gradient(ellipse at 82% 28%, rgba(20, 55, 140, 0.18) 0%, transparent 50%),
+    radial-gradient(ellipse at 55% 82%, rgba(50, 20, 110, 0.16) 0%, transparent 50%);
+}
+
+#starfield {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* ── 헤더 ── */
+header {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 300;
+  padding: 30px 60px 26px;
+  text-align: center;
+  background: linear-gradient(180deg,
+    rgba(10,14,39,1) 0%,
+    rgba(10,14,39,0.97) 65%,
+    transparent 100%
+  );
+}
+
+header h1 {
+  font-size: clamp(2rem, 3vw, 2.9rem);
+  font-weight: 700;
+  letter-spacing: 0.025em;
+  background: linear-gradient(130deg,
+    #e8f0ff 0%, #aad0ff 30%, #d0b8ff 62%, #ffd8f0 85%, #e8f0ff 100%
+  );
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  filter: drop-shadow(0 2px 18px rgba(140,170,255,0.38));
+}
+
+/* ── 버블 씬 ── */
+#scene {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+
+/* ── 비눗방울 껍데기 (무지갯빛 테두리) ── */
+.bubble-shell {
+  position: absolute;
+  border-radius: 50%;
+  padding: 3px;
+  background: conic-gradient(from var(--shimmer),
+    #ff4f4f 0deg,   #ff9511 52deg,  #ffe600 104deg,
+    #3ddb7a 156deg, #2caeff 208deg, #a04fff 260deg,
+    #ff4fc4 312deg, #ff4f4f 360deg
+  );
+  animation: shimmer-spin 4s linear infinite;
+  filter:
+    drop-shadow(0 0 10px rgba(130,170,255,0.5))
+    drop-shadow(0 6px 28px rgba(0,0,0,0.55));
+  /* fade-in managed by JS */
+  opacity: 0;
+  transition: opacity 0.7s ease;
+}
+
+@keyframes shimmer-spin {
+  to { --shimmer: 360deg; }
+}
+
+/* ── 비눗방울 구체 면 ── */
+.bubble-face {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background:
+    /* 하이라이트(좌상단 빛) */
+    radial-gradient(ellipse at 32% 27%,
+      rgba(255,255,255,0.58) 0%,
+      rgba(255,255,255,0.18) 18%,
+      transparent 52%
+    ),
+    /* 보조 하이라이트(우하단) */
+    radial-gradient(ellipse at 70% 72%,
+      rgba(160,205,255,0.13) 0%,
+      transparent 45%
+    ),
+    /* 구체 본체 */
+    radial-gradient(circle at 50% 50%,
+      rgba(28,50,120,0.68) 0%,
+      rgba(10,14,39,0.90) 100%
+    );
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+}
+
+.bubble-text {
+  position: relative;
+  z-index: 1;
+  color: rgba(228, 240, 255, 0.94);
+  text-align: center;
+  line-height: 1.6;
+  padding: 10px 14px;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  font-weight: 500;
+  text-shadow: 0 1px 7px rgba(0,0,0,0.6);
+}
+
+/* ── 질문 수 카운터 ── */
+.counter {
+  position: fixed;
+  bottom: 22px;
+  right: 30px;
+  z-index: 300;
+  color: rgba(160, 192, 255, 0.38);
+  font-size: 0.82rem;
+  letter-spacing: 0.07em;
+}
+
+/* ── 버스트 파티클 ── */
+.particle {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 60;
+}
+
+/* ── 대기 중 안내 (질문 없을 때) ── */
+#waiting {
+  position: fixed;
+  bottom: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 200;
+  color: rgba(150, 180, 255, 0.28);
+  font-size: 1.1rem;
+  letter-spacing: 0.08em;
+  transition: opacity 1s ease;
+}
+</style>
+</head>
+<body>
+
+<canvas id="starfield"></canvas>
+
+<header>
+  <h1>영업관리앱, 무엇이든 물어보세요! 💬</h1>
+</header>
+
+<div id="scene"></div>
+
+<div class="counter">총 <span id="count">0</span>개의 질문</div>
+<div id="waiting">✦ 질문을 기다리는 중 ✦</div>
+
+<script>
+'use strict';
+
+// ── 설정 ────────────────────────────────────────────────────────────────────
+const SHEET_ID        = '1s5t1FJAqftGaNOxnYmSznNVCCicbdKbNiJR6MZXnzHM';
+const POLL_MS         = 5000;
+const MAX_BUBBLES     = 10;
+const LAUNCH_GAP_MS   = 1800;    // 버블 간 출시 간격
+const HEADER_SAFE     = 105;     // px — 헤더 아래 안전 구역
+const SPEED_MIN       = 55;
+const SPEED_MAX       = 90;
+
+// 테스트용 샘플 질문 (실제 데이터 수신 전 바로 표시)
+const SAMPLES = [
+  '영업관리앱에서 고객별 거래 이력을 한눈에 볼 수 있나요?',
+  '기존에 쓰던 ERP 시스템과 연동이 가능한가요?',
+  '모바일 앱도 지원되나요? 외근 중에도 써보고 싶어요!',
+];
+
+// ── 상태 ────────────────────────────────────────────────────────────────────
+const allQ     = [];          // 수신된 모든 질문 (중복 방지)
+const onScreen = new Set();   // 현재 화면에 표시 중인 질문
+let   queue    = [];          // 표시 대기 큐
+const bubbles  = [];          // 활성 버블 객체 배열
+let   lastLaunch = -Infinity; // 마지막 버블 출시 시각
+
+// ── 별 배경 ──────────────────────────────────────────────────────────────────
+(function initStars() {
+  const c = document.getElementById('starfield');
+  c.width  = window.innerWidth;
+  c.height = window.innerHeight;
+  const ctx = c.getContext('2d');
+
+  for (let i = 0; i < 230; i++) {
+    const x = Math.random() * c.width;
+    const y = Math.random() * c.height;
+    const r = Math.random() * 1.35 + 0.15;
+    const a = Math.random() * 0.65 + 0.1;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(200,220,255,${a.toFixed(2)})`;
+    ctx.fill();
+  }
+})();
+
+// ── Google Sheets 폴링 ───────────────────────────────────────────────────────
+async function fetchSheets() {
+  try {
+    const url  = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json`;
+    const resp = await fetch(url);
+    if (!resp.ok) return [];
+    const text = await resp.text();
+
+    // gviz 응답: google.visualization.Query.setResponse({...});
+    const jsonStart = text.indexOf('(') + 1;
+    const jsonEnd   = text.lastIndexOf(')');
+    if (jsonStart <= 0 || jsonEnd < jsonStart) return [];
+    const data = JSON.parse(text.slice(jsonStart, jsonEnd));
+
+    return (data.table?.rows ?? [])
+      .map(r => r.c?.[6]?.v)                             // G열 = index 6
+      .filter(v => typeof v === 'string' && v.trim())
+      .map(v => v.trim());
+  } catch (e) {
+    console.warn('[Sheets] fetch error:', e.message);
+    return [];
+  }
+}
+
+function ingestQuestions(qs) {
+  let added = false;
+  for (const q of qs) {
+    if (!allQ.includes(q)) {
+      allQ.push(q);
+      queue.push(q);
+      added = true;
+    }
+  }
+  if (added) {
+    document.getElementById('count').textContent = allQ.length;
+    document.getElementById('waiting').style.opacity = '0';
+  }
+}
+
+// 큐가 비었을 때 전체 질문을 섞어서 재충전
+function refillQueue() {
+  const avail = allQ.filter(q => !onScreen.has(q));
+  for (let i = avail.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [avail[i], avail[j]] = [avail[j], avail[i]];
+  }
+  queue = avail;
+}
+
+// ── 버블 크기 / 폰트 ─────────────────────────────────────────────────────────
+function getBubbleSize(text) {
+  const n = text.length;
+  if (n < 14) return 152;
+  if (n < 28) return 178;
+  if (n < 48) return 208;
+  if (n < 68) return 238;
+  return 262;
+}
+
+function getFontSize(size) {
+  if (size <= 152) return '0.97rem';
+  if (size <= 178) return '0.89rem';
+  if (size <= 208) return '0.82rem';
+  if (size <= 238) return '0.75rem';
+  return '0.70rem';
+}
+
+// ── 버블 생성 ────────────────────────────────────────────────────────────────
+const scene = document.getElementById('scene');
+
+function spawnBubble(text) {
+  const sz  = getBubbleSize(text);
+  const W   = window.innerWidth;
+  const H   = window.innerHeight;
+  const pad = sz / 2 + 24;
+  const sx  = pad + Math.random() * (W - pad * 2);
+  const sy  = H + sz / 2 + 12;
+
+  const speed     = SPEED_MIN + Math.random() * (SPEED_MAX - SPEED_MIN);
+  const amplitude = 30 + Math.random() * 58;
+  const freq      = 0.33 + Math.random() * 0.46;
+  const phase     = Math.random() * Math.PI * 2;
+
+  // DOM 구조
+  const shell = document.createElement('div');
+  shell.className = 'bubble-shell';
+  Object.assign(shell.style, {
+    width:  sz + 'px',
+    height: sz + 'px',
+    left:   (sx - sz / 2) + 'px',
+    top:    (sy - sz / 2) + 'px',
+  });
+
+  const face = document.createElement('div');
+  face.className = 'bubble-face';
+
+  const p = document.createElement('p');
+  p.className = 'bubble-text';
+  p.style.fontSize = getFontSize(sz);
+  p.textContent = text.length > 80 ? text.slice(0, 77) + '…' : text;
+
+  face.appendChild(p);
+  shell.appendChild(face);
+  scene.appendChild(shell);
+
+  // 페이드인
+  requestAnimationFrame(() => requestAnimationFrame(() => { shell.style.opacity = '1'; }));
+
+  const b = {
+    element: shell,
+    text,
+    x: sx, y: sy,
+    startX: sx, startY: sy,
+    size: sz,
+    speed, amplitude, freq, phase,
+    startTime: null,
+    bursting: false,
+  };
+  bubbles.push(b);
+  onScreen.add(text);
+}
+
+// ── 터지기 ───────────────────────────────────────────────────────────────────
+const BURST_COLORS = [
+  '#ff6b6b','#ffd43b','#69db7c','#4dabf7',
+  '#cc5de8','#ff9e2c','#f783ac','#74c0fc',
+];
+
+function burst(b) {
+  if (b.bursting) return;
+  b.bursting = true;
+  onScreen.delete(b.text);
+
+  const pCount = 8 + Math.floor(b.size / 26);
+  for (let i = 0; i < pCount; i++) {
+    const angle = (i / pCount) * Math.PI * 2 + Math.random() * 0.55;
+    const spd   = (1.6 + Math.random() * 3.8) * (b.size / 200);
+    const col   = BURST_COLORS[i % BURST_COLORS.length];
+    const ps    = 3 + Math.random() * 7.5;
+    const el    = document.createElement('div');
+    el.className = 'particle';
+    el.style.cssText = `
+      width:${ps}px; height:${ps}px; background:${col};
+      left:${b.x}px; top:${b.y}px;
+      box-shadow: 0 0 ${(ps * 1.8).toFixed(1)}px ${col};
+    `;
+    scene.appendChild(el);
+
+    let px = b.x, py = b.y, t = 0;
+    const vx = Math.cos(angle) * spd;
+    const vy = Math.sin(angle) * spd - 0.8;
+    (function animP() {
+      t++;
+      px += vx;
+      py += vy + t * 0.055;
+      const a = Math.max(0, 1 - t / 44);
+      el.style.left    = px + 'px';
+      el.style.top     = py + 'px';
+      el.style.opacity = a;
+      if (a > 0) requestAnimationFrame(animP); else el.remove();
+    })();
+  }
+
+  b.element.style.transition = 'transform 0.22s ease-out, opacity 0.22s ease-out';
+  b.element.style.transform  = 'scale(1.42)';
+  b.element.style.opacity    = '0';
+
+  setTimeout(() => {
+    b.element.remove();
+    const idx = bubbles.indexOf(b);
+    if (idx !== -1) bubbles.splice(idx, 1);
+  }, 240);
+}
+
+// ── 메인 애니메이션 루프 ──────────────────────────────────────────────────────
+function tick(ts) {
+  // 버블 출시 판단
+  if (ts - lastLaunch > LAUNCH_GAP_MS && bubbles.length < MAX_BUBBLES) {
+    if (queue.length === 0 && allQ.length > 0) refillQueue();
+    if (queue.length > 0) {
+      spawnBubble(queue.shift());
+      lastLaunch = ts;
+    }
+  }
+
+  // 버블 위치 갱신
+  for (let i = bubbles.length - 1; i >= 0; i--) {
+    const b = bubbles[i];
+    if (b.bursting) continue;
+    if (b.startTime === null) b.startTime = ts;
+
+    const elapsed = (ts - b.startTime) / 1000;
+    b.y = b.startY - b.speed * elapsed;
+    b.x = b.startX + b.amplitude * Math.sin(b.freq * elapsed + b.phase);
+
+    b.element.style.left = (b.x - b.size / 2) + 'px';
+    b.element.style.top  = (b.y - b.size / 2) + 'px';
+
+    // 경계 체크 → 터지기
+    const tooHigh = b.y - b.size / 2 < HEADER_SAFE;
+    const tooLeft = b.x - b.size / 2 < -18;
+    const tooRight = b.x + b.size / 2 > window.innerWidth + 18;
+    if (tooHigh || tooLeft || tooRight) burst(b);
+  }
+
+  requestAnimationFrame(tick);
+}
+
+// ── 폴링 ─────────────────────────────────────────────────────────────────────
+async function poll() {
+  const qs = await fetchSheets();
+  if (qs.length > 0) ingestQuestions(qs);
+}
+
+// ── 초기화 ───────────────────────────────────────────────────────────────────
+ingestQuestions(SAMPLES);   // 샘플 질문으로 즉시 시작
+requestAnimationFrame(tick);
+poll();                      // 첫 폴링 즉시 실행
+setInterval(poll, POLL_MS);
+</script>
+</body>
+</html>
